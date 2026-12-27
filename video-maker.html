@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>লেখা থেকে ভিডিও</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6f8;--card:#fff;--text:#14213d;--line:#d5dbe3}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#10151c;--card:#1b222c;--text:#e8edf3;--line:#344050}}
+body{margin:0;padding:14px;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+main{max-width:640px;margin:auto}
+textarea,input,button,summary{box-sizing:border-box;width:100%;font:inherit;padding:11px;margin-top:8px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+button{background:#0b7a5c;color:#fff;border:0;font-weight:700}
+button:disabled{opacity:.5}
+canvas,video{width:100%;border-radius:10px;margin-top:10px}
+</style>
+</head>
+<body>
+<main>
+<h2>🎬 লেখা থেকে ভিডিও</h2>
+<textarea id="text" rows="7" placeholder="আপনার গল্প এখানে পেস্ট করুন..."></textarea>
+<details>
+<summary>🎙️ কথা যোগ করতে (না দিলেও চলবে)</summary>
+<small>নিজের রেকর্ড করা অডিও দিন:</small>
+<input id="audio" type="file" accept="audio/*">
+<small>অথবা ElevenLabs API key দিন:</small>
+<input id="key" type="password" autocomplete="off" placeholder="API key">
+<input id="voice" placeholder="Voice ID (খালি রাখলে সাধারণ কণ্ঠ)">
+</details>
+<button id="go">ভিডিও বানাও</button>
+<p id="msg" role="status"></p>
+<canvas id="c" width="1280" height="720" hidden></canvas>
+<video id="out" controls playsinline hidden></video>
+<a id="down" hidden style="color:inherit">⬇️ ভিডিও ডাউনলোড</a>
+</main>
+<script>
+const $=id=>document.getElementById(id), c=$('c'), g=c.getContext('2d');
+const say=t=>$('msg').textContent=t;
+const has=(s,words)=>words.split(' ').some(w=>s.includes(w));
+const rect=(x,y,w,h,f)=>{g.fillStyle=f;g.fillRect(x,y,w,h)};
+const dot=(x,y,r,f)=>{g.fillStyle=f;g.beginPath();g.arc(x,y,r,0,7);g.fill()};
+function line(x1,y1,x2,y2,f,w){g.strokeStyle=f;g.lineWidth=w;g.lineCap='round';g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke()}
+
+function person(x,y,s,shirt,t,hair,walk){
+  const sw=walk?Math.sin(t*6)*20*s:0;
+  line(x-18*s,y-80*s,x-18*s+sw,y,'#2f3e63',20*s);line(x+18*s,y-80*s,x+18*s-sw,y,'#2f3e63',20*s);
+  line(x,y-165*s,x,y-90*s,shirt,76*s);
+  line(x-35*s,y-160*s,x-62*s,y-95*s,shirt,17*s);line(x+35*s,y-160*s,x+62*s,y-95*s,shirt,17*s);
+  dot(x,y-237*s,46*s,hair);dot(x,y-225*s,40*s,'#dfa57c');
+  dot(x-14*s,y-230*s,5*s,'#222');dot(x+14*s,y-230*s,5*s,'#222');
+  line(x-10*s,y-208*s,x+10*s,y-208*s,'#8a2b20',4*s);
+}
+
+function scene(s,i,t){
+  const night=has(s,'রাত অন্ধকার চাঁদ সন্ধ্যা'), rain=has(s,'বৃষ্টি');
+  const inside=has(s,'ঘর বাড়িতে রান্নাঘর বিছানা দরজা');
+  if(inside){
+    rect(0,0,1280,720,night?'#383244':'#c9a98a');rect(0,520,1280,200,'#6e4f37');
+    rect(130,120,240,220,night?'#1c2a4a':'#a5d8ff');line(250,120,250,340,'#4a3020',10);
+  }else{
+    const sky=g.createLinearGradient(0,0,0,520);
+    sky.addColorStop(0,night?'#0a1030':rain?'#56657f':'#8ec9f5');sky.addColorStop(1,night?'#40406a':'#ffe3bd');
+    rect(0,0,1280,720,sky);dot(1060,140,60,night?'#f4edc8':'#ffd43b');
+    rect(0,500,1280,220,night?'#25463a':'#7cbf65');rect(0,590,1280,70,'#b89470');
+    rect(170,370,28,170,'#6b4a35');dot(185,340,90,'#2f7a45');
+    if(has(s,'গ্রাম বাড়ি স্কুল')){rect(900,340,240,190,'#e0bd8a');rect(880,310,280,40,'#a8492f');rect(990,420,60,110,'#5c3a21')}
+  }
+  const walk=has(s,'হাঁট যায় গেল ফির');
+  const x=walk?280+t*45:520;
+  person(x,640,1.35,'#2f6f8f',t,'#22160f',walk);
+  if(has(s,'মা ')||has(s,'মেয়ে আপু দাদি'))person(x+260,640,1.25,'#d6336c',t,'#7b2d8e');
+  if(has(s,'বাবা দাদা বৃদ্ধ চাচা'))person(x+460,640,1.3,'#e9e2cf',t,'#d0d0d0');
+  if(rain)for(let k=0;k<220;k++){const rx=(k*137)%1280,ry=(k*89+t*900)%720;line(rx,ry,rx-5,ry+22,'#bcd4ee',2)}
+}
+
+function caption(s){
+  g.font='36px sans-serif';g.textAlign='center';
+  const lines=[''];
+  for(const w of s.split(/\s+/)){
+    const n=(lines[lines.length-1]+' '+w).trim();
+    if(g.measureText(n).width>1180&&lines[lines.length-1])lines.push(w);else lines[lines.length-1]=n;
+  }
+  const top=700-lines.length*48;
+  rect(0,top-15,1280,720,'rgba(10,15,30,.85)');
+  g.fillStyle='#fff';lines.forEach((l,i)=>g.fillText(l,640,top+28+i*48));
+}
+
+function music(ac,out,length){
+  const notes=[262,330,392,330,294,349,440,349];
+  for(let i=0;i*.6<length;i++){
+    const o=ac.createOscillator(),v=ac.createGain(),at=ac.currentTime+i*.6;
+    o.frequency.value=notes[i%8];v.gain.setValueAtTime(.07,at);v.gain.exponentialRampToValueAtTime(.001,at+1);
+    o.connect(v).connect(out);o.start(at);o.stop(at+1);
+  }
+}
+
+async function voiceData(text){
+  const file=$('audio').files[0];
+  if(file)return file.arrayBuffer();
+  const key=$('key').value.trim();
+  if(!key)return null;
+  say('কণ্ঠ তৈরি হচ্ছে...');
+  const id=$('voice').value.trim()||'JBFqnCBsd6RMkjVDRZzb';
+  const r=await fetch('https://api.elevenlabs.io/v1/text-to-speech/'+encodeURIComponent(id),{
+    method:'POST',headers:{'xi-api-key':key,'Content-Type':'application/json'},
+    body:JSON.stringify({text,model_id:'eleven_v4'})});
+  if(!r.ok)throw new Error('কণ্ঠ তৈরি হয়নি (সমস্যা '+r.status+')');
+  return r.arrayBuffer();
+}
+
+$('go').onclick=async()=>{
+  const text=$('text').value.trim();
+  const parts=text.split(/(?<=[।?!\n])/).map(s=>s.trim()).filter(Boolean);
+  if(!parts.length)return say('আগে লেখা দিন।');
+  if(!window.MediaRecorder||!c.captureStream)return say('এই ব্রাউজারে হবে না। Chrome ব্যবহার করুন।');
+  $('go').disabled=true;
+  const ac=new AudioContext();
+  try{
+    await ac.resume();
+    const data=await voiceData(text);
+    const voice=data?await ac.decodeAudioData(data):null;
+    let dur=parts.map(s=>Math.max(3,s.length/13+1));
+    let total=dur.reduce((a,b)=>a+b,0);
+    if(voice){dur=dur.map(d=>d*voice.duration/total);total=voice.duration}
+    const out=ac.createMediaStreamDestination();
+    const stream=c.captureStream(30);
+    stream.addTrack(out.stream.getAudioTracks()[0]);
+    const type=['video/webm;codecs=vp8,opus','video/webm','video/mp4'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+    const rec=new MediaRecorder(stream,type?{mimeType:type}:{}),chunks=[];
+    rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    const done=new Promise(r=>rec.onstop=r);
+    c.hidden=false;$('out').hidden=$('down').hidden=true;
+    scene(parts[0],0,0);caption(parts[0]);
+    rec.start(1000);
+    music(ac,out,total);
+    if(voice){const s=ac.createBufferSource();s.buffer=voice;s.connect(out);s.start()}
+    const start=ac.currentTime;
+    await new Promise(resolve=>{
+      (function frame(){
+        const now=ac.currentTime-start;
+        if(now>=total)return resolve();
+        let i=0,t=now;
+        while(i<parts.length-1&&t>dur[i])t-=dur[i++];
+        scene(parts[i],i,t);caption(parts[i]);
+        say('ভিডিও হচ্ছে... '+Math.round(now/total*100)+'% (এই পেজে থাকুন)');
+        requestAnimationFrame(frame);
+      })();
+    });
+    rec.stop();await done;
+    const kind=(rec.mimeType||type||'video/webm').split(';')[0];
+    const blob=new Blob(chunks,{type:kind});
+    if(blob.size<10000)throw new Error('ভিডিও রেকর্ড হয়নি। ফাইলটি Chrome ব্রাউজারে খুলে আবার চেষ্টা করুন।');
+    const url=URL.createObjectURL(blob);
+    $('out').src=url;$('down').href=url;$('down').download='video.'+kind.split('/')[1];
+    c.hidden=true;$('out').hidden=$('down').hidden=false;
+    say('ভিডিও তৈরি ✅');
+  }catch(e){say(e.message)}
+  ac.close();$('go').disabled=false;
+};
+</script>
+</body>
+</html>
